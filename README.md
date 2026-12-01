@@ -25,3 +25,5 @@ Mở http://localhost:3000.
 npm run build
 npm run start
 ```
+
+<!-- Built together with @Aquaz24 -->
