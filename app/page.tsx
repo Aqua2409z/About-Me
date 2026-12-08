@@ -1,7 +1,4 @@
-'use client';
-import { useState } from 'react';
 import SmoothScroll from './components/SmoothScroll';
-import Preloader from './components/Preloader';
 import Nav from './components/Nav';
 import CornerLabels from './components/CornerLabels';
 import Progress from './components/Progress';
@@ -16,14 +13,11 @@ import CurtainProvider from './components/PageCurtain';
 import NoiseShader from './components/NoiseShader';
 
 export default function Page() {
-  const [ready, setReady] = useState(false);
-
   return (
     <CursorProvider>
       <CurtainProvider>
         <SmoothScroll>
           <NoiseShader />
-          <Preloader onDone={() => setReady(true)} />
           <Nav />
           <CornerLabels />
           <Progress />

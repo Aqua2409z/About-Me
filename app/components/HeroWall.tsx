@@ -1,13 +1,4 @@
-// 3D isometric "screen wall" behind the hero title.
-// Updated to display AI Study Hub content
-// Structure (each layer owns ONE kind of transform, so nothing fights):
-//   .wall__viewport  perspective + edge mask      (GSAP: opacity reveal)
-//   .wall__mouse     preserve-3d                  (GSAP: mouse tilt + reveal scale)
-//   .wall__scroll    preserve-3d                  (GSAP: scroll scrub)
-//   .wall            CSS base isometric transform (never touched by JS)
-//   .wall__col       CSS drift animation          (never touched by JS)
-//   .wall__colInner  GSAP column rise-in on load
-import type { CSSProperties } from 'react';
+import { useSyncExternalStore, type CSSProperties } from 'react';
 import { TasksApp, MusicApp, FinanceApp, ChatApp, DashboardApp, WidgetApp, AiHubHero, AiHubPoster } from './MockupScreens';
 
 type Kind = 'tasks' | 'music' | 'finance' | 'chat' | 'dash' | 'widget' | 'aihub-hero' | 'aihub-poster';
@@ -35,26 +26,31 @@ function Item({ kind }: { kind: Kind }) {
   }
 }
 
+const compactQuery = '(max-width: 560px)';
+const compactColumns = COLUMNS.slice(2, 5);
+
+function subscribeToWidth(update: () => void) {
+  const media = window.matchMedia(compactQuery);
+  media.addEventListener('change', update);
+  return () => media.removeEventListener('change', update);
+}
+
 export default function HeroWall() {
+  const compact = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(compactQuery).matches, () => false);
+  const columns = compact ? compactColumns : COLUMNS;
   return (
-    <div className="wall__viewport" aria-hidden="true">
-      <div className="wall__mouse">
-        <div className="wall__scroll">
-          <div className="wall">
-            {COLUMNS.map((c, i) => (
-              <div
-                className="wall__col"
-                key={i}
-                style={{ '--dur': `${c.dur}s`, '--delay': `${c.delay}s`, '--amp': `${c.amp}px` } as CSSProperties}
-              >
-                <div className="wall__colInner">
-                  {c.items.map((k, j) => <Item key={j} kind={k} />)}
-                </div>
-              </div>
-            ))}
+    <div className="wall">
+      {columns.map((c, i) => (
+        <div
+          className="wall__col"
+          key={i}
+          style={{ '--dur': `${c.dur}s`, '--delay': `${c.delay}s`, '--amp': `${c.amp}px` } as CSSProperties}
+        >
+          <div className="wall__colInner">
+            {c.items.map((k, j) => <Item key={j} kind={k} />)}
           </div>
         </div>
-      </div>
+      ))}
     </div>
   );
 }

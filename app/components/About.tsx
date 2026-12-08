@@ -1,62 +1,17 @@
 'use client';
-import { useEffect, useRef } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useRef } from 'react';
+import { useScrollAnimation, type ScrollAnimation } from '../shared/useScrollAnimation';
+
+const animateIntro: ScrollAnimation<HTMLHeadingElement> = (el, { gsap }) => {
+  gsap.from(el, {
+    y: 20, duration: 0.8, ease: 'expo.out',
+    scrollTrigger: { trigger: el, start: 'top 85%' },
+  });
+};
 
 export default function About() {
   const statementRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const el = statementRef.current;
-    if (!el) return;
-
-    // Split to words with mask
-    const walk = (node: Node): DocumentFragment => {
-      const frag = document.createDocumentFragment();
-      node.childNodes.forEach((child) => {
-        if (child.nodeType === Node.TEXT_NODE) {
-          const words = (child.textContent || '').split(/(\s+)/);
-          words.forEach((w) => {
-            if (w.trim() === '') {
-              frag.appendChild(document.createTextNode(w));
-              return;
-            }
-            const outer = document.createElement('span');
-            outer.className = 'w';
-            const inner = document.createElement('span');
-            inner.style.transform = 'translateY(110%)';
-            inner.textContent = w;
-            outer.appendChild(inner);
-            frag.appendChild(outer);
-          });
-        } else if (child.nodeType === Node.ELEMENT_NODE) {
-          const htmlEl = child as HTMLElement;
-          const outer = document.createElement('span');
-          outer.className = 'w';
-          const inner = document.createElement('span');
-          inner.style.transform = 'translateY(110%)';
-          inner.appendChild(htmlEl.cloneNode(true));
-          outer.appendChild(inner);
-          frag.appendChild(outer);
-        }
-      });
-      return frag;
-    };
-    el.innerHTML = '';
-    el.appendChild(walk(statementRef.current!.cloneNode(true)));
-
-    // Grab references after rebuild
-    const inners = el.querySelectorAll('.w > span');
-    gsap.set(inners, { transform: 'translateY(110%)' });
-    const tween = gsap.to(inners, {
-      transform: 'translateY(0%)',
-      duration: 1, ease: 'expo.out', stagger: 0.06,
-      scrollTrigger: { trigger: el, start: 'top 80%' }
-    });
-
-    return () => { tween.scrollTrigger?.kill(); };
-  }, []);
+  useScrollAnimation(statementRef, animateIntro);
 
   return (
     <section className="section intro" id="about">

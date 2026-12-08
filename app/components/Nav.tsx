@@ -1,39 +1,27 @@
-'use client';
-import Link from 'next/link';
-import MagneticButton from './MagneticButton';
-import { useCurtain } from './PageCurtain';
+import MagneticButton from '../shared/MagneticButton';
+import SectionLink from '../shared/section-link';
 
 export default function Nav() {
-  const curtain = useCurtain();
-
-  const handleJump = (e: React.MouseEvent, id: string) => {
-    e.preventDefault();
-    curtain.transition(() => {
-      const el = document.getElementById(id);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, id.toUpperCase());
-  };
-
   return (
     <nav className="nav">
-      <Link href="#top" className="nav__brand" onClick={(e) => handleJump(e, 'top')}>
+      <SectionLink section="top" className="nav__brand">
         KHOA
         <span>STUDIO / 2026</span>
-      </Link>
+      </SectionLink>
       <ul className="nav__links">
         <li>
           <MagneticButton>
-            <a href="#work" onClick={(e) => handleJump(e, 'work')}>Work</a>
+            <SectionLink section="work">Work</SectionLink>
           </MagneticButton>
         </li>
         <li>
           <MagneticButton>
-            <a href="#about" onClick={(e) => handleJump(e, 'about')}>About</a>
+            <SectionLink section="about">About</SectionLink>
           </MagneticButton>
         </li>
         <li>
           <MagneticButton>
-            <a href="#contact" onClick={(e) => handleJump(e, 'contact')}>Contact</a>
+            <SectionLink section="contact">Contact</SectionLink>
           </MagneticButton>
         </li>
       </ul>

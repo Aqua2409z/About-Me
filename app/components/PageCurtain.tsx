@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 type CurtainCtx = { transition: (fn: () => void, label?: string) => void };
 const Ctx = createContext<CurtainCtx | null>(null);
@@ -13,6 +13,8 @@ export default function CurtainProvider({ children }: { children: React.ReactNod
   const [state, setState] = useState<'idle' | 'in' | 'out'>('idle');
   const [label, setLabel] = useState('');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const transition = (fn: () => void, nextLabel: string = '') => {
     // Guard against overlapping transitions

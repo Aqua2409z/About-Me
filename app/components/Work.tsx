@@ -1,7 +1,6 @@
 'use client';
-import { useEffect, useRef } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useRef } from 'react';
+import { useScrollAnimation, type ScrollAnimation } from '../shared/useScrollAnimation';
 import WorkCard, { Project } from './WorkCard';
 import { AloFinance, KhoaType, NhipCafe } from './WorkVisuals';
 
@@ -11,7 +10,7 @@ const projects: Project[] = [
     tag: 'UI · Team Project',
     title: 'AI Study Hub — MindSpace',
     year: '2026',
-    image: { src: '/projects/ai-study-hub.png', alt: 'AI Study Hub — MindSpace homepage with mascots' },
+    image: { src: '/projects/ai-study-hub.webp', alt: 'Trang chủ MindSpace của AI Study Hub với các nhân vật minh họa' },
     link: 'https://github.com/SWP-TEAM-4/AI-Study-Hub',
   },
   {
@@ -26,7 +25,7 @@ const projects: Project[] = [
     tag: 'Poster · Gradient',
     title: 'Today’s Poster — Vibrant Series',
     year: '2025',
-    image: { src: '/projects/vibrant-poster.png', alt: 'Vibrant gradient poster design' },
+    image: { src: '/projects/vibrant-poster.webp', alt: 'Poster Vibrant Series với các dải màu chuyển sắc' },
   },
   {
     n: '04',
@@ -44,31 +43,23 @@ const projects: Project[] = [
   },
 ];
 
+const animateTrack: ScrollAnimation<HTMLDivElement> = (pin, { gsap }) => {
+  const track = pin.querySelector<HTMLElement>('.work__track');
+  if (!track) return;
+  const distance = () => Math.max(0, track.scrollWidth - pin.clientWidth + 40);
+  gsap.set(pin, { overflow: 'hidden' });
+  gsap.to(track, {
+    x: () => -distance(), ease: 'none',
+    scrollTrigger: {
+      trigger: pin, start: 'top top', end: () => '+=' + distance(),
+      scrub: 1, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
+    },
+  });
+};
+
 export default function Work() {
   const pinRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const isMobile = window.matchMedia('(max-width: 900px)').matches;
-    if (isMobile) return;
-    const pin = pinRef.current, track = trackRef.current;
-    if (!pin || !track) return;
-
-    const getDistance = () => track.scrollWidth - window.innerWidth + 40;
-    const tween = gsap.to(track, {
-      x: () => -getDistance(),
-      ease: 'none',
-      scrollTrigger: {
-        trigger: pin, start: 'top top',
-        end: () => '+=' + getDistance(),
-        scrub: 1, pin: true, anticipatePin: 1,
-        invalidateOnRefresh: true,
-      }
-    });
-
-    return () => { tween.scrollTrigger?.kill(); };
-  }, []);
+  useScrollAnimation(pinRef, animateTrack, '(min-width: 901px) and (prefers-reduced-motion: no-preference)');
 
   return (
     <section className="work" id="work">
@@ -82,7 +73,7 @@ export default function Work() {
         </div>
       </div>
       <div className="work__pin" ref={pinRef}>
-        <div className="work__track" ref={trackRef}>
+        <div className="work__track">
           {projects.map((p) => <WorkCard key={p.n} project={p} />)}
         </div>
       </div>

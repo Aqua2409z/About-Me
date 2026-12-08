@@ -1,26 +1,18 @@
 'use client';
-import { useEffect, useRef } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import MagneticButton from './MagneticButton';
+import { useRef } from 'react';
+import { useScrollAnimation, type ScrollAnimation } from '../shared/useScrollAnimation';
+import MagneticButton from '../shared/MagneticButton';
+
+const animateTitle: ScrollAnimation<HTMLHeadingElement> = (title, { gsap }) => {
+  gsap.from(title.querySelectorAll('.line span'), {
+    yPercent: 110, duration: 1.1, stagger: 0.08, ease: 'expo.out',
+    scrollTrigger: { trigger: title, start: 'top 70%' },
+  });
+};
 
 export default function Contact() {
   const titleRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const spans = titleRef.current?.querySelectorAll<HTMLSpanElement>('.line span') ?? [];
-    const tweens: gsap.core.Tween[] = [];
-    spans.forEach((span, i) => {
-      gsap.set(span, { yPercent: 110 });
-      const t = gsap.to(span, {
-        yPercent: 0, duration: 1.1, ease: 'expo.out', delay: i * 0.08,
-        scrollTrigger: { trigger: titleRef.current!, start: 'top 70%' }
-      });
-      tweens.push(t);
-    });
-    return () => { tweens.forEach((t) => t.scrollTrigger?.kill()); };
-  }, []);
+  useScrollAnimation(titleRef, animateTitle);
 
   return (
     <section className="contact" id="contact">
@@ -38,17 +30,17 @@ export default function Contact() {
 
       <div className="contact__grid">
         <div className="contact__block">
-          <h4>Email</h4>
+          <h3>Email</h3>
           <p><a href="mailto:anhkhoa24092005@gmail.com">anhkhoa24092005@gmail.com</a></p>
         </div>
         <div className="contact__block">
-          <h4>Social</h4>
-          <p><a href="#">Instagram / @anhkhoa.studio</a></p>
-          <p><a href="#">Behance / anhkhoa</a></p>
-          <p><a href="#">Dribbble / anhkhoa</a></p>
+          <h3>Social</h3>
+          <p>Instagram / @anhkhoa.studio</p>
+          <p>Behance / anhkhoa</p>
+          <p>Dribbble / anhkhoa</p>
         </div>
         <div className="contact__block">
-          <h4>Available</h4>
+          <h3>Available</h3>
           <p>Internship Q1 — Q3 2026<br />Freelance brand / UI</p>
         </div>
       </div>

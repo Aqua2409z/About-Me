@@ -11,33 +11,25 @@ export default function CursorProvider({ children }: { children: React.ReactNode
   const [mode, setMode] = useState<Mode>('default');
   const dotRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
-  const pos = useRef({ x: -100, y: -100, tx: -100, ty: -100 });
-  const rafRef = useRef<number | null>(null);
-
   useEffect(() => {
-    const isTouch = window.matchMedia('(hover: none)').matches;
-    if (isTouch) return;
-
-    const onMove = (e: MouseEvent) => {
-      pos.current.tx = e.clientX;
-      pos.current.ty = e.clientY;
+    const media = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    const onMove = (event: MouseEvent) => {
+      document.documentElement.classList.add('has-cursor');
+      const transform = `translate(${event.clientX}px, ${event.clientY}px) translate(-50%, -50%)`;
+      if (dotRef.current) dotRef.current.style.transform = transform;
+      if (labelRef.current) labelRef.current.style.transform = transform;
     };
-    const tick = () => {
-      pos.current.x += (pos.current.tx - pos.current.x) * 0.22;
-      pos.current.y += (pos.current.ty - pos.current.y) * 0.22;
-      if (dotRef.current) {
-        dotRef.current.style.transform = `translate(${pos.current.x}px, ${pos.current.y}px) translate(-50%, -50%)`;
-      }
-      if (labelRef.current) {
-        labelRef.current.style.transform = `translate(${pos.current.x}px, ${pos.current.y}px) translate(-50%, -50%)`;
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    window.addEventListener('mousemove', onMove);
-    tick();
-    return () => {
+    function update() {
+      document.documentElement.classList.remove('has-cursor');
       window.removeEventListener('mousemove', onMove);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (media.matches) window.addEventListener('mousemove', onMove);
+    }
+    update();
+    media.addEventListener('change', update);
+    return () => {
+      media.removeEventListener('change', update);
+      window.removeEventListener('mousemove', onMove);
+      document.documentElement.classList.remove('has-cursor');
     };
   }, []);
 

@@ -1,19 +1,20 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 export default function Progress() {
   const fillRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const st = ScrollTrigger.create({
-      start: 0, end: 'max',
-      onUpdate: (self) => {
-        if (fillRef.current) fillRef.current.style.width = (self.progress * 100) + '%';
-      }
-    });
-    return () => { st.kill(); };
+    function update() {
+      const distance = document.documentElement.scrollHeight - window.innerHeight;
+      if (fillRef.current) fillRef.current.style.transform = `scaleX(${distance > 0 ? window.scrollY / distance : 0})`;
+    }
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
   return (
     <div className="progress">

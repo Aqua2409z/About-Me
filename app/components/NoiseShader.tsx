@@ -62,7 +62,8 @@ export default function NoiseShader() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: false });
+    if (reduced || window.matchMedia('(pointer: coarse)').matches) return;
+    const gl = canvas.getContext('webgl', { powerPreference: 'low-power', antialias: false, alpha: true, premultipliedAlpha: false });
     if (!gl) return;
 
     const compile = (type: number, src: string) => {
@@ -75,8 +76,10 @@ export default function NoiseShader() {
       return sh;
     };
     const prog = gl.createProgram()!;
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+    const vert = compile(gl.VERTEX_SHADER, VERT);
+    const frag = compile(gl.FRAGMENT_SHADER, FRAG);
+    gl.attachShader(prog, vert);
+    gl.attachShader(prog, frag);
     gl.linkProgram(prog);
     gl.useProgram(prog);
 
@@ -96,13 +99,14 @@ export default function NoiseShader() {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    let raf: number | null = null;
+    let timer: number;
     const start = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
+      // The noise is low-frequency, so a small texture scales smoothly.
+      const scale = Math.min(1, 480 / Math.max(window.innerWidth, window.innerHeight));
+      canvas.width = Math.max(1, Math.round(window.innerWidth * scale));
+      canvas.height = Math.max(1, Math.round(window.innerHeight * scale));
       canvas.style.width = window.innerWidth + 'px';
       canvas.style.height = window.innerHeight + 'px';
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -115,13 +119,23 @@ export default function NoiseShader() {
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      if (!reduced) raf = requestAnimationFrame(tick);
+      timer = window.setTimeout(tick, 1000 / 15);
     };
-    tick();
+    const update = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden) tick();
+    };
+    document.addEventListener('visibilitychange', update);
+    update();
 
     return () => {
       window.removeEventListener('resize', resize);
-      if (raf) cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', update);
+      window.clearTimeout(timer);
+      gl.deleteBuffer(posBuf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vert);
+      gl.deleteShader(frag);
     };
   }, []);
 
