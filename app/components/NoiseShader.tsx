@@ -55,87 +55,109 @@ void main(){
 }
 `;
 
-export default function NoiseShader() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+function createNoiseLayer(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl', { powerPreference: 'low-power', antialias: false, alpha: true, premultipliedAlpha: false });
+  if (!gl) return;
 
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    if (reduced || window.matchMedia('(pointer: coarse)').matches) return;
-    const gl = canvas.getContext('webgl', { powerPreference: 'low-power', antialias: false, alpha: true, premultipliedAlpha: false });
-    if (!gl) return;
+  const compile = (type: number, src: string) => {
+    const sh = gl.createShader(type)!;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('shader compile:', gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  };
+  const prog = gl.createProgram()!;
+  const vert = compile(gl.VERTEX_SHADER, VERT);
+  const frag = compile(gl.FRAGMENT_SHADER, FRAG);
+  gl.attachShader(prog, vert);
+  gl.attachShader(prog, frag);
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
 
-    const compile = (type: number, src: string) => {
-      const sh = gl.createShader(type)!;
-      gl.shaderSource(sh, src);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-        console.warn('shader compile:', gl.getShaderInfoLog(sh));
-      }
-      return sh;
-    };
-    const prog = gl.createProgram()!;
-    const vert = compile(gl.VERTEX_SHADER, VERT);
-    const frag = compile(gl.FRAGMENT_SHADER, FRAG);
-    gl.attachShader(prog, vert);
-    gl.attachShader(prog, frag);
-    gl.linkProgram(prog);
-    gl.useProgram(prog);
+  const posBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1, -1,  1, -1, -1,  1,
+    -1,  1,  1, -1,  1,  1,
+  ]), gl.STATIC_DRAW);
+  const posLoc = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
-    const posBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-      -1, -1,  1, -1, -1,  1,
-      -1,  1,  1, -1,  1,  1,
-    ]), gl.STATIC_DRAW);
-    const posLoc = gl.getAttribLocation(prog, 'a_pos');
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+  const uRes = gl.getUniformLocation(prog, 'u_res');
+  const uTime = gl.getUniformLocation(prog, 'u_time');
 
-    const uRes = gl.getUniformLocation(prog, 'u_res');
-    const uTime = gl.getUniformLocation(prog, 'u_time');
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  let timer: number;
+  const start = performance.now();
 
-    let timer: number;
-    const start = performance.now();
+  const resize = () => {
+    // The noise is low-frequency, so a small texture scales smoothly.
+    const scale = Math.min(1, 480 / Math.max(window.innerWidth, window.innerHeight));
+    canvas.width = Math.max(1, Math.round(window.innerWidth * scale));
+    canvas.height = Math.max(1, Math.round(window.innerHeight * scale));
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  };
+  resize();
+  window.addEventListener('resize', resize);
 
-    const resize = () => {
-      // The noise is low-frequency, so a small texture scales smoothly.
-      const scale = Math.min(1, 480 / Math.max(window.innerWidth, window.innerHeight));
-      canvas.width = Math.max(1, Math.round(window.innerWidth * scale));
-      canvas.height = Math.max(1, Math.round(window.innerHeight * scale));
-      canvas.style.width = window.innerWidth + 'px';
-      canvas.style.height = window.innerHeight + 'px';
-      gl.viewport(0, 0, canvas.width, canvas.height);
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const tick = () => {
-      const t = (performance.now() - start) / 1000;
-      gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uTime, t);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      timer = window.setTimeout(tick, 1000 / 15);
-    };
-    const update = () => {
+  const tick = () => {
+    const t = (performance.now() - start) / 1000;
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, t);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    timer = window.setTimeout(tick, 1000 / 15);
+  };
+  return {
+    start: tick,
+    stop: () => window.clearTimeout(timer),
+    dispose() {
       window.clearTimeout(timer);
-      if (!document.hidden) tick();
-    };
-    document.addEventListener('visibilitychange', update);
-    update();
-
-    return () => {
       window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', update);
-      window.clearTimeout(timer);
       gl.deleteBuffer(posBuf);
       gl.deleteProgram(prog);
       gl.deleteShader(vert);
       gl.deleteShader(frag);
+    },
+  };
+}
+
+export default function NoiseShader() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const hero = document.getElementById('top');
+    if (!canvas || !hero) return;
+
+    const media = window.matchMedia('(prefers-reduced-motion: no-preference) and (pointer: fine)');
+    let layer: ReturnType<typeof createNoiseLayer>;
+    let heroVisible = true;
+    const update = () => {
+      layer?.stop();
+      if (!heroVisible && !document.hidden && media.matches) {
+        layer ??= createNoiseLayer(canvas);
+        layer?.start();
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      heroVisible = entry.isIntersecting;
+      update();
+    });
+    observer.observe(hero);
+    media.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', update);
+      document.removeEventListener('visibilitychange', update);
+      layer?.dispose();
     };
   }, []);
 
